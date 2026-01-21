@@ -1,0 +1,134 @@
+{
+  "name": "Gym Membership Reminder",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-450, -100],
+      "id": "manual-trigger",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "GOOGLE_SHEET_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "DATA_MEMBER"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ALL_MEMBER",
+          "mode": "list"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [-250, -100],
+      "id": "read-sheet",
+      "name": "Read Member Data",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = new Date();\n\nreturn items.filter(item => {\n  const endDate = new Date(item.json.END_DATE);\n  const diffDays = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));\n  return diffDays === 4 && item.json.REMINDER_SENT !== 'SENT';\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-80, 60],
+      "id": "filter-expired",
+      "name": "Filter H-4 & Anti Spam"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  let motivation = 'Tetap konsisten latihan untuk hasil terbaik 💪';\n\n  switch ((item.json.GOALS || '').toLowerCase()) {\n    case 'bulking':\n      motivation = 'Bulking butuh konsistensi, stay strong sampai hasilnya kelihatan 🔥';\n      break;\n    case 'cutting':\n      motivation = 'Cutting phase itu berat, tapi hasilnya sepadan 🏋️';\n      break;\n    case 'weight loss':\n      motivation = 'Sedikit lagi target weight loss kamu tercapai 🚀';\n      break;\n  }\n\n  item.json.MESSAGE = `Halo ${item.json.NAME},\\n\\nMembership gym kamu akan berakhir dalam 4 hari.\\nYuk perpanjang biar tetap bisa latihan 💪\\n\\n${motivation}`;\n  return item;\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [100, 60],
+      "id": "generate-message",
+      "name": "Generate Motivation Message"
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-email@gmail.com",
+        "toEmail": "={{$json[\"EMAIL\"]}}",
+        "subject": "Reminder Membership Gym 💪",
+        "emailFormat": "text",
+        "text": "={{$json[\"MESSAGE\"]}}"
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [300, 60],
+      "id": "send-email",
+      "name": "Send Reminder Email",
+      "credentials": {
+        "smtp": {
+          "id": "SMTP_CREDENTIAL",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "GOOGLE_SHEET_ID_HERE",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ALL_MEMBER",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{$json[\"row_number\"]}}",
+            "REMINDER_SENT": "SENT"
+          },
+          "matchingColumns": ["row_number"]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [520, -100],
+      "id": "update-sheet",
+      "name": "Update Reminder Status",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Read Member Data", "type": "main", "index": 0 }]]
+    },
+    "Read Member Data": {
+      "main": [[{ "node": "Filter H-4 & Anti Spam", "type": "main", "index": 0 }]]
+    },
+    "Filter H-4 & Anti Spam": {
+      "main": [[{ "node": "Generate Motivation Message", "type": "main", "index": 0 }]]
+    },
+    "Generate Motivation Message": {
+      "main": [[{ "node": "Send Reminder Email", "type": "main", "index": 0 }]]
+    },
+    "Send Reminder Email": {
+      "main": [[{ "node": "Update Reminder Status", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
